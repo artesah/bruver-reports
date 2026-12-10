@@ -1,16 +1,25 @@
 from datetime import date, datetime
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from daily_reports.domain.models import Check, Fragment, FragmentSource, Report
 
 
 async def get_day_report(session: AsyncSession, employee_id: int, day: date) -> Report | None:
-    raise NotImplementedError
+    return await session.scalar(
+        select(Report)
+        .where(Report.employee_id == employee_id, Report.date == day)
+        .options(selectinload(Report.fragments).selectinload(Fragment.checks))
+    )
 
 
 async def get_reports(session: AsyncSession, date_from: date, date_to: date) -> list[Report]:
-    raise NotImplementedError
+    result = await session.scalars(
+        select(Report).where(Report.date >= date_from, Report.date <= date_to)
+    )
+    return list(result)
 
 
 async def add_fragment(
@@ -21,7 +30,17 @@ async def add_fragment(
     text: str,
     received_at: datetime,
 ) -> tuple[Report, Fragment]:
-    raise NotImplementedError
+    report = await session.scalar(
+        select(Report).where(Report.employee_id == employee_id, Report.date == day)
+    )
+    if report is None:
+        report = Report(employee_id=employee_id, date=day, created_at=received_at)
+        session.add(report)
+    fragment = Fragment(report=report, source=source, text=text, created_at=received_at)
+    session.add(fragment)
+    report.updated_at = received_at
+    await session.flush()
+    return report, fragment
 
 
 async def save_check(
@@ -33,4 +52,12 @@ async def save_check(
     reason: str,
     content: str | None,
 ) -> Check:
-    raise NotImplementedError
+    check = Check(
+        fragment_id=fragment.id, reglament_id=reglament_id, accepted=accepted, reason=reason
+    )
+    session.add(check)
+    if accepted:
+        report.submitted = True
+        report.content = content
+    await session.flush()
+    return check
