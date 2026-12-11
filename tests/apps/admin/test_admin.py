@@ -1,0 +1,156 @@
+import re
+from datetime import UTC, date, datetime, timedelta
+
+import httpx
+import pytest
+from sqlalchemy import select
+
+from daily_reports.apps.admin.app import app
+from daily_reports.domain.models import (
+    Employee,
+    FragmentSource,
+    McpToken,
+    Pause,
+    PauseStatus,
+    Reglament,
+)
+from daily_reports.domain.services import reports, tokens
+from daily_reports.domain.services import reglaments as reglament_service
+
+MOMENT = datetime(2026, 3, 4, 12, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+async def http():
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://localhost", follow_redirects=False
+    ) as client:
+        yield client
+
+
+@pytest.fixture
+async def data(session, make_employee, make_reglament):
+    reglament = await make_reglament()
+    employee = await make_employee(name="Alice")
+    session.add(
+        Pause(
+            employee_id=employee.id,
+            date_from=date(2026, 3, 1),
+            date_to=date(2026, 3, 2),
+            reason="vacation",
+            status=PauseStatus.approved,
+        )
+    )
+    report, fragment = await reports.add_fragment(
+        session, employee.id, date(2026, 3, 4), FragmentSource.voice, "did stuff", MOMENT
+    )
+    check = await reports.save_check(session, report, fragment, reglament.id, True, "ok", "Final")
+    token, _ = await tokens.issue(session, "claude", MOMENT + timedelta(days=30))
+    await session.commit()
+    return employee, report, fragment, check, token
+
+
+VIEWS = ["chat", "employee", "pause", "reglament", "report", "fragment", "check", "mcp-token"]
+
+
+async def test_index(http):
+    assert (await http.get("/admin/")).status_code == 200
+
+
+@pytest.mark.parametrize("identity", VIEWS)
+async def test_list_and_detail(http, data, identity):
+    listing = await http.get(f"/admin/{identity}/list")
+    assert listing.status_code == 200
+    detail = await http.get(f"/admin/{identity}/details/1")
+    assert detail.status_code == 200
+
+
+async def test_read_only_views(http, data):
+    for identity in ["report", "fragment", "check"]:
+        assert (await http.get(f"/admin/{identity}/create")).status_code == 403
+        assert (await http.get(f"/admin/{identity}/edit/1")).status_code == 403
+
+
+async def test_create_reglament_sets_next_version(http, session, data):
+    response = await http.post(
+        "/admin/reglament/create",
+        data={
+            "title": "New",
+            "description": "d",
+            "prompt": "p",
+            "window_start": "16:00",
+            "window_end": "22:00",
+            "reminder_at": "21:00",
+        },
+    )
+    assert response.status_code == 302
+    assert (await reglament_service.get_current(session)).version == 2
+    assert (await session.scalar(select(Reglament).where(Reglament.version == 2))).title == "New"
+
+
+async def test_create_reglament_form_defaults(http):
+    page = await http.get("/admin/reglament/create")
+    assert "16:00" in page.text and "22:00" in page.text and "21:00" in page.text
+
+
+async def test_create_token_shows_plaintext_once(http, session):
+    response = await http.post(
+        "/admin/mcp-token/create",
+        data={"name": "claude", "expires_at": "2027-01-01 00:00:00"},
+    )
+    assert response.status_code == 200
+    row = await session.scalar(select(McpToken))
+    assert row.name == "claude"
+    plaintext = re.search(r'value="([^"]+)" readonly id="modal-secret-value"', response.text)[1]
+    assert tokens.hash_token(plaintext) == row.token_hash
+    assert plaintext not in (await http.get("/admin/mcp-token/list")).text
+    assert plaintext not in (await http.get(f"/admin/mcp-token/details/{row.id}")).text
+    assert row.token_hash not in (await http.get(f"/admin/mcp-token/details/{row.id}")).text
+
+
+async def test_revoke_token(http, session, data):
+    token = data[4]
+    response = await http.get(f"/admin/mcp-token/action/revoke?pks={token.id}")
+    assert response.status_code == 302
+    await session.refresh(token)
+    assert token.revoked_at is not None
+
+
+async def test_edit_employee(http, session, data):
+    employee = data[0]
+    response = await http.post(
+        f"/admin/employee/edit/{employee.id}",
+        data={"name": "Alice B", "status": "blocked", "instruction": "", "external_data": "{}"},
+    )
+    assert response.status_code == 302
+    await session.refresh(employee)
+    assert employee.name == "Alice B"
+    assert employee.status == "blocked"
+
+
+async def test_create_pause_validation(http, session, data):
+    employee = data[0]
+    base = {"employee": employee.id, "reason": "other", "reason_comment": ""}
+    bad_order = await http.post(
+        "/admin/pause/create",
+        data={**base, "date_from": "2026-03-10", "date_to": "2026-03-09", "status": "approved"},
+    )
+    no_comment = await http.post(
+        "/admin/pause/create",
+        data={**base, "date_from": "2026-03-10", "date_to": "2026-03-11", "status": "approved"},
+    )
+    assert bad_order.status_code == 400
+    assert no_comment.status_code == 400
+    ok = await http.post(
+        "/admin/pause/create",
+        data={
+            **base,
+            "reason": "vacation",
+            "date_from": "2026-03-10",
+            "date_to": "2026-03-11",
+            "status": "approved",
+        },
+    )
+    assert ok.status_code == 302
+    assert len((await session.scalars(select(Pause))).all()) == 2

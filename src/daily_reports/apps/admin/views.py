@@ -1,0 +1,182 @@
+from datetime import UTC, datetime, time
+
+from sqladmin import ModelView, action
+from sqladmin.secret import Secret
+from starlette.requests import Request
+from starlette.responses import RedirectResponse
+
+from daily_reports.clients.db import session_factory
+from daily_reports.domain.models import (
+    Chat,
+    Check,
+    Employee,
+    Fragment,
+    McpToken,
+    Pause,
+    PauseReason,
+    PauseStatus,
+    Reglament,
+    Report,
+)
+from daily_reports.domain.services import reglaments, tokens
+
+
+class ChatAdmin(ModelView, model=Chat):
+    can_create = False
+    can_edit = False
+    column_list = [Chat.id, Chat.full_name, Chat.username, Chat.telegram_chat_id, Chat.created_at]
+    column_default_sort = [("created_at", True)]
+
+
+class EmployeeAdmin(ModelView, model=Employee):
+    can_create = False
+    can_delete = False
+    column_list = [Employee.name, Employee.status, Employee.chat, Employee.created_at]
+    column_default_sort = [("created_at", True)]
+    form_columns = [Employee.name, Employee.status, Employee.instruction, Employee.external_data]
+
+
+class PauseAdmin(ModelView, model=Pause):
+    column_list = [
+        Pause.id,
+        Pause.employee,
+        Pause.date_from,
+        Pause.date_to,
+        Pause.reason,
+        Pause.status,
+    ]
+    column_default_sort = [("date_from", True)]
+    form_columns = [
+        Pause.employee,
+        Pause.date_from,
+        Pause.date_to,
+        Pause.reason,
+        Pause.reason_comment,
+        Pause.status,
+    ]
+    form_args = {"status": {"default": PauseStatus.approved}}
+
+    async def on_model_change(self, data: dict, model: Pause, is_created: bool, request: Request):
+        if data["date_from"] > data["date_to"]:
+            raise ValueError("date_from must not be after date_to")
+        reason = PauseReason(data["reason"])
+        if reason == PauseReason.other and not data.get("reason_comment"):
+            raise ValueError("A comment is required for the reason 'other'")
+
+
+class ReglamentAdmin(ModelView, model=Reglament):
+    can_edit = False
+    can_delete = False
+    column_list = [
+        Reglament.version,
+        Reglament.title,
+        Reglament.window_start,
+        Reglament.window_end,
+        Reglament.reminder_at,
+        Reglament.created_at,
+    ]
+    column_default_sort = [("version", True)]
+    form_columns = [
+        Reglament.title,
+        Reglament.description,
+        Reglament.prompt,
+        Reglament.window_start,
+        Reglament.window_end,
+        Reglament.reminder_at,
+    ]
+    form_args = {
+        "window_start": {"default": time(16, 0)},
+        "window_end": {"default": time(22, 0)},
+        "reminder_at": {"default": time(21, 0)},
+    }
+
+    async def on_model_change(
+        self, data: dict, model: Reglament, is_created: bool, request: Request
+    ):
+        async with session_factory() as session:
+            model.version = await reglaments.next_version(session)
+
+
+class ReportAdmin(ModelView, model=Report):
+    can_create = False
+    can_edit = False
+    can_delete = False
+    column_list = [Report.id, Report.employee, Report.date, Report.submitted, Report.updated_at]
+    column_default_sort = [("date", True)]
+
+
+class FragmentAdmin(ModelView, model=Fragment):
+    can_create = False
+    can_edit = False
+    can_delete = False
+    column_list = [
+        Fragment.id,
+        Fragment.report,
+        Fragment.source,
+        Fragment.text,
+        Fragment.created_at,
+    ]
+    column_default_sort = [("created_at", True)]
+
+
+class CheckAdmin(ModelView, model=Check):
+    can_create = False
+    can_edit = False
+    can_delete = False
+    column_list = [Check.id, Check.fragment, Check.reglament, Check.accepted, Check.created_at]
+    column_default_sort = [("created_at", True)]
+
+
+class McpTokenAdmin(ModelView, model=McpToken):
+    name_plural = "MCP tokens"
+    can_edit = False
+    can_delete = False
+    column_list = [
+        McpToken.id,
+        McpToken.name,
+        McpToken.created_at,
+        McpToken.expires_at,
+        McpToken.revoked_at,
+        McpToken.last_used_at,
+    ]
+    column_details_list = column_list
+    column_default_sort = [("created_at", True)]
+    form_columns = [McpToken.name, McpToken.expires_at]
+
+    async def on_model_change(
+        self, data: dict, model: McpToken, is_created: bool, request: Request
+    ):
+        plaintext, model.token_hash = tokens.generate()
+        request.state.token_plaintext = plaintext
+
+    async def after_model_change(
+        self, data: dict, model: McpToken, is_created: bool, request: Request
+    ):
+        Secret.reveal_once(
+            request, request.state.token_plaintext, title="MCP token", label="Copy this token now."
+        )
+
+    @action(
+        name="revoke",
+        label="Revoke",
+        confirmation_message="Revoke the selected tokens?",
+    )
+    async def revoke(self, request: Request):
+        async with session_factory() as session:
+            for pk in request.query_params.get("pks", "").split(","):
+                if pk:
+                    await tokens.revoke(session, int(pk), datetime.now(UTC))
+            await session.commit()
+        return RedirectResponse(request.url_for("admin:list", identity=self.identity), 302)
+
+
+VIEWS = [
+    ChatAdmin,
+    EmployeeAdmin,
+    PauseAdmin,
+    ReglamentAdmin,
+    ReportAdmin,
+    FragmentAdmin,
+    CheckAdmin,
+    McpTokenAdmin,
+]
