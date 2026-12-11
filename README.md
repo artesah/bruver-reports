@@ -1,1 +1,92 @@
-# bruver-reports
+# Daily reports
+
+A Telegram bot that collects daily work reports from employees, checks them with an LLM and stores them in Postgres. The manager reads the reports from Claude through an MCP server.
+
+## Services
+
+| Service | Purpose |
+| --- | --- |
+| `bot` | Telegram bot (polling), report collection and checks |
+| `mcp` | MCP server on `/mcp`, token auth |
+| `admin` | Admin panel, tokens and data |
+| `migrate` | Applies Alembic migrations, then exits |
+| `postgres` | Database |
+| `caddy` | HTTPS reverse proxy for `mcp` |
+| `backup` | Daily `pg_dump` |
+
+## Run locally
+
+```
+cp .env.example .env
+```
+
+Fill in `BOT_TOKEN`, `OPENROUTER_API_KEY` and `MANAGER_TELEGRAM_ID`, then:
+
+```
+docker compose up -d --build
+```
+
+The admin panel is at http://127.0.0.1:8001. The MCP server is at http://127.0.0.1:8000/mcp and, through Caddy, at https://localhost/mcp.
+
+On a server the admin port is bound to localhost only. Open it through an SSH tunnel:
+
+```
+ssh -L 8001:127.0.0.1:8001 user@server
+```
+
+## Environment variables
+
+All settings are in `.env`. Defaults are in `.env.example`.
+
+| Variable | Meaning |
+| --- | --- |
+| `BOT_TOKEN` | Telegram bot token |
+| `MANAGER_TELEGRAM_ID` | Telegram ID of the manager |
+| `OPENROUTER_API_KEY` | OpenRouter key |
+| `OPENROUTER_BASE_URL` | OpenRouter API URL |
+| `LLM_MAX_TOKENS` | Token limit per LLM call |
+| `MODEL_STT`, `MODEL_FILTER`, `MODEL_CHECK`, `MODEL_COMPOSE` | Models for speech-to-text, filtering, checking and composing |
+| `REASONING_FILTER`, `REASONING_CHECK`, `REASONING_COMPOSE` | Reasoning effort per step, empty means off |
+| `TIMEZONE` | Time zone for deadlines |
+| `WEEKEND_DAYS` | Days without reports, 0 is Monday |
+| `MCP_DOMAIN` | Domain served by Caddy, `localhost` for local runs |
+| `MCP_PORT`, `ADMIN_PORT` | Ports of `mcp` and `admin` |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Database credentials |
+
+Compose builds `DATABASE_URL` from the `POSTGRES_*` variables. Outside compose, set `DATABASE_URL` yourself.
+
+## Migrations
+
+```
+uv run alembic upgrade head
+uv run alembic revision --autogenerate -m "message"
+```
+
+## Tests and formatting
+
+```
+uv run pytest
+uv run pytest -m live
+uv run black .
+```
+
+`pytest` needs Docker (it starts a Postgres container) unless `TEST_DATABASE_URL` is set. `-m live` makes real OpenRouter calls.
+
+## Deploy
+
+Push a tag:
+
+```
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+GitHub Actions runs the tests, then connects to the server over SSH and runs `git checkout <tag>`, `docker compose build`, `docker compose run --rm migrate` and `docker compose up -d` in `~/daily-reports`. Secrets: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`. The `.env` file lives only on the server. To roll back, deploy the previous tag.
+
+## Backups
+
+The `backup` service writes `backups/reports-YYYY-MM-DD.sql` next to `docker-compose.yml` once a day. Old files are not removed.
+
+## Connect Claude
+
+In Claude, add a custom connector with the URL `https://<MCP_DOMAIN>/mcp` and put `Authorization: Bearer <token>` in Request headers. Issue the token in the admin panel. It is shown once.
