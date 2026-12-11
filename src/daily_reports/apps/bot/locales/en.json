@@ -6,6 +6,7 @@
   "access_approved": "Access approved.",
   "consent": "By continuing you accept that your messages are processed by AI.",
   "access_rejected": "Access rejected. Send /start to request again.",
+  "manager_start": "You are the manager. Access and pause requests will come here.",
   "manager_access_request": "Access request: {name} (@{username})",
   "manager_access_approved": "Approved: {name}",
   "manager_access_rejected": "Rejected: {name}",

@@ -110,3 +110,12 @@ async def test_non_manager_callback_ignored(session, make_employee):
     callback.message.edit_text.assert_not_awaited()
     await session.refresh(employee)
     assert employee.status == EmployeeStatus.pending
+
+
+async def test_manager_start_is_not_registered(session):
+    message = make_message(chat_id=MANAGER, text="/start")
+    bot = FakeBot()
+    await start(message, bot)
+    assert replied(message) == t("manager_start")
+    assert await session.scalar(select(Employee)) is None
+    assert bot.sent == []

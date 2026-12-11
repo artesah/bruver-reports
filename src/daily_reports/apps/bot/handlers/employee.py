@@ -57,6 +57,9 @@ async def load_employee(chat_id: int) -> Employee | None:
 @router.message(CommandStart())
 async def start(message: Message, bot: Bot):
     user = message.from_user
+    if user.id == settings.manager_telegram_id:
+        await message.answer(t("manager_start"))
+        return
     async with session_factory() as session:
         employee, send_request = await employees.register(
             session, message.chat.id, user.username, user.full_name
