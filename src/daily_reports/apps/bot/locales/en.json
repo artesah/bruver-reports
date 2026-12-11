@@ -40,5 +40,8 @@
   "reason_sick_leave": "Sick leave",
   "reason_vacation": "Vacation",
   "reason_other": "Other",
-  "invalid_date": "This date cannot be picked."
+  "invalid_date": "This date cannot be picked.",
+  "start_needed": "Send /start to request access.",
+  "pause_stale": "This step is no longer active. Send /pause again.",
+  "calendar_weekdays": "Mo Tu We Th Fr Sa Su"
 }
