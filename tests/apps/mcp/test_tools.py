@@ -33,7 +33,7 @@ async def setup(session, make_employee, make_reglament):
     reglament = await make_reglament()
     active = await make_employee(name="Alice", external_data={"team": "a"})
     paused = await make_employee(name="Bob")
-    active.created_at = paused.created_at = datetime(2026, 1, 1, tzinfo=UTC)
+    active.activated_at = paused.activated_at = datetime(2026, 1, 1, tzinfo=UTC)
     await make_employee(status=EmployeeStatus.pending, name="Pending")
     await make_employee(status=EmployeeStatus.blocked, name="Blocked")
     session.add(

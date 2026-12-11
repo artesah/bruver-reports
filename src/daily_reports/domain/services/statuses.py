@@ -43,7 +43,9 @@ def _cell(
     submitted_days: set[date],
     employee_pauses: list[Pause],
 ) -> DayStatus | None:
-    if day > local_date(now) or day < local_date(employee.created_at):
+    if day > local_date(now):
+        return None
+    if employee.activated_at and day < local_date(employee.activated_at):
         return None
     if day in submitted_days:
         return DayStatus.submitted

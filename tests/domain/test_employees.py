@@ -60,7 +60,7 @@ async def test_decide_pending(session, make_employee, approve, expected):
     employee = await make_employee(status=EmployeeStatus.pending)
     decided = await employees.decide(session, employee.id, approve, NOW)
     assert decided.status == expected
-    assert (decided.created_at == NOW) == approve
+    assert (decided.activated_at == NOW) == approve
     assert decided.chat is not None
 
 
@@ -71,6 +71,15 @@ async def test_decide_not_pending(session, make_employee, status):
     employee = await make_employee(status=status)
     assert await employees.decide(session, employee.id, True, NOW) is None
     assert employee.status == status
+
+
+async def test_reapproval_keeps_first_activation(session, make_employee):
+    employee = await make_employee(status=EmployeeStatus.pending)
+    await employees.decide(session, employee.id, True, NOW)
+    employee.status = EmployeeStatus.pending
+    later = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+    decided = await employees.decide(session, employee.id, True, later)
+    assert decided.activated_at == NOW
 
 
 async def test_decide_missing(session):

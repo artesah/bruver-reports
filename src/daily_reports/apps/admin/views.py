@@ -10,6 +10,7 @@ from daily_reports.domain.models import (
     Chat,
     Check,
     Employee,
+    EmployeeStatus,
     Fragment,
     McpToken,
     Pause,
@@ -31,9 +32,19 @@ class ChatAdmin(ModelView, model=Chat):
 class EmployeeAdmin(ModelView, model=Employee):
     can_create = False
     can_delete = False
-    column_list = [Employee.name, Employee.status, Employee.chat, Employee.created_at]
+    column_list = [
+        Employee.name,
+        Employee.status,
+        Employee.chat,
+        Employee.activated_at,
+        Employee.created_at,
+    ]
     column_default_sort = [("created_at", True)]
     form_columns = [Employee.name, Employee.status, Employee.instruction, Employee.external_data]
+
+    async def on_model_change(self, data, model, is_created, request):
+        if data.get("status") == EmployeeStatus.active and model.activated_at is None:
+            model.activated_at = datetime.now(UTC)
 
 
 class PauseAdmin(ModelView, model=Pause):

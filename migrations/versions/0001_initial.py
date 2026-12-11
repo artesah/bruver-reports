@@ -87,6 +87,7 @@ def upgrade() -> None:
         ),
         sa.Column("instruction", sa.Text(), nullable=True),
         sa.Column("external_data", postgresql.JSONB(astext_type=sa.Text()), nullable=True),
+        sa.Column("activated_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),

@@ -8,6 +8,7 @@ from sqlalchemy import select
 from daily_reports.apps.admin.app import app
 from daily_reports.domain.models import (
     Employee,
+    EmployeeStatus,
     FragmentSource,
     McpToken,
     Pause,
@@ -127,6 +128,19 @@ async def test_edit_employee(http, session, data):
     await session.refresh(employee)
     assert employee.name == "Alice B"
     assert employee.status == "blocked"
+
+
+async def test_activation_in_admin_sets_activated_at_once(http, session, make_employee):
+    employee = await make_employee(status=EmployeeStatus.pending, name="Bob")
+    form = {"name": "Bob", "status": "active", "instruction": "", "external_data": "{}"}
+    await http.post(f"/admin/employee/edit/{employee.id}", data=form)
+    await session.refresh(employee)
+    first = employee.activated_at
+    assert first is not None
+    await http.post(f"/admin/employee/edit/{employee.id}", data={**form, "status": "blocked"})
+    await http.post(f"/admin/employee/edit/{employee.id}", data=form)
+    await session.refresh(employee)
+    assert employee.activated_at == first
 
 
 async def test_create_pause_validation(http, session, data):

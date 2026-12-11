@@ -14,9 +14,9 @@ WEDNESDAY = date(2026, 1, 7)
 THURSDAY = date(2026, 1, 8)
 
 
-async def employee_created(make_employee, session, **kwargs):
+async def employee_activated(make_employee, session, **kwargs):
     employee = await make_employee(**kwargs)
-    employee.created_at = CREATED
+    employee.activated_at = CREATED
     await session.commit()
     return employee
 
@@ -35,7 +35,7 @@ async def approve_pause(session, employee, date_from, date_to):
 
 
 async def test_matrix(session, make_employee):
-    employee = await employee_created(make_employee, session)
+    employee = await employee_activated(make_employee, session)
     await submit(session, employee, MONDAY)
     await approve_pause(session, employee, MONDAY, TUESDAY)
     await approve_pause(session, employee, SATURDAY, SATURDAY)
@@ -55,48 +55,56 @@ async def test_matrix(session, make_employee):
 
 
 async def test_submitted_beats_weekend(session, make_employee):
-    employee = await employee_created(make_employee, session)
+    employee = await employee_activated(make_employee, session)
     await submit(session, employee, SATURDAY)
     rows = await statuses.get_statuses(session, SATURDAY, SATURDAY, NOW)
     assert rows[0].days[SATURDAY] == DayStatus.submitted
 
 
 async def test_unsubmitted_report_is_not_submitted(session, make_employee):
-    employee = await employee_created(make_employee, session)
+    employee = await employee_activated(make_employee, session)
     await reports.add_fragment(session, employee.id, MONDAY, FragmentSource.text, "x", NOW)
     rows = await statuses.get_statuses(session, MONDAY, MONDAY, NOW)
     assert rows[0].days[MONDAY] == DayStatus.not_submitted
 
 
 async def test_pending_pause_ignored(session, make_employee):
-    employee = await employee_created(make_employee, session)
+    employee = await employee_activated(make_employee, session)
     await pauses.request(session, employee.id, MONDAY, MONDAY, PauseReason.vacation, None)
     rows = await statuses.get_statuses(session, MONDAY, MONDAY, NOW)
     assert rows[0].days[MONDAY] == DayStatus.not_submitted
 
 
-async def test_created_at_uses_local_date(session, make_employee):
+async def test_activated_at_uses_local_date(session, make_employee):
     employee = await make_employee()
-    employee.created_at = datetime(2026, 1, 5, 23, 30, tzinfo=timezone.utc)
+    employee.activated_at = datetime(2026, 1, 5, 23, 30, tzinfo=timezone.utc)
     await session.commit()
     rows = await statuses.get_statuses(session, MONDAY, TUESDAY, NOW)
     assert rows[0].days[MONDAY] is None
     assert rows[0].days[TUESDAY] == DayStatus.not_submitted
 
 
+async def test_created_at_does_not_limit_days(session, make_employee):
+    employee = await make_employee()
+    employee.created_at = datetime(2026, 1, 7, 12, 0, tzinfo=timezone.utc)
+    await session.commit()
+    rows = await statuses.get_statuses(session, MONDAY, TUESDAY, NOW)
+    assert rows[0].days[MONDAY] == DayStatus.not_submitted
+
+
 async def test_only_active_ordered(session, make_employee):
-    await employee_created(make_employee, session, name="Zed")
-    await employee_created(make_employee, session, name="Anna")
-    await employee_created(make_employee, session, name="B", status=EmployeeStatus.blocked)
-    await employee_created(make_employee, session, name="P", status=EmployeeStatus.pending)
+    await employee_activated(make_employee, session, name="Zed")
+    await employee_activated(make_employee, session, name="Anna")
+    await employee_activated(make_employee, session, name="B", status=EmployeeStatus.blocked)
+    await employee_activated(make_employee, session, name="P", status=EmployeeStatus.pending)
     rows = await statuses.get_statuses(session, MONDAY, MONDAY, NOW)
     assert [r.employee.name for r in rows] == ["Anna", "Zed"]
     assert all(r.employee.chat is not None for r in rows)
 
 
 async def test_get_day(session, make_employee):
-    done = await employee_created(make_employee, session, name="A")
-    await employee_created(make_employee, session, name="B")
+    done = await employee_activated(make_employee, session, name="A")
+    await employee_activated(make_employee, session, name="B")
     await submit(session, done, MONDAY)
     await session.commit()
     session.expire_all()
@@ -110,8 +118,8 @@ async def test_get_day(session, make_employee):
 
 
 async def test_get_employee_day(session, make_employee):
-    employee = await employee_created(make_employee, session)
-    blocked = await employee_created(make_employee, session, status=EmployeeStatus.blocked)
+    employee = await employee_activated(make_employee, session)
+    blocked = await employee_activated(make_employee, session, status=EmployeeStatus.blocked)
     item = await statuses.get_employee_day(session, employee.id, MONDAY, NOW)
     assert item.employee.id == employee.id
     assert item.status == DayStatus.not_submitted
@@ -121,11 +129,11 @@ async def test_get_employee_day(session, make_employee):
 
 
 async def test_summary_and_to_remind(session, make_employee):
-    done = await employee_created(make_employee, session, name="Done")
-    paused = await employee_created(make_employee, session, name="Paused")
-    both = await employee_created(make_employee, session, name="Both")
-    missing = await employee_created(make_employee, session, name="Missing")
-    await employee_created(make_employee, session, name="Blocked", status=EmployeeStatus.blocked)
+    done = await employee_activated(make_employee, session, name="Done")
+    paused = await employee_activated(make_employee, session, name="Paused")
+    both = await employee_activated(make_employee, session, name="Both")
+    missing = await employee_activated(make_employee, session, name="Missing")
+    await employee_activated(make_employee, session, name="Blocked", status=EmployeeStatus.blocked)
     await submit(session, done, MONDAY)
     await submit(session, both, MONDAY)
     await approve_pause(session, paused, MONDAY, MONDAY)

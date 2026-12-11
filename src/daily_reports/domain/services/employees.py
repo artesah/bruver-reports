@@ -51,8 +51,8 @@ async def decide(
     if employee is None or employee.status != EmployeeStatus.pending:
         return None
     employee.status = EmployeeStatus.active if approve else EmployeeStatus.rejected
-    if approve:
-        employee.created_at = now
+    if approve and employee.activated_at is None:
+        employee.activated_at = now
     await session.flush()
     return employee
 
