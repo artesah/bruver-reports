@@ -26,7 +26,7 @@ Fill in `BOT_TOKEN`, `OPENROUTER_API_KEY` and `MANAGER_TELEGRAM_ID`, then:
 docker compose up -d --build
 ```
 
-The admin panel is at http://127.0.0.1:8001. The MCP server is at http://127.0.0.1:8000/mcp and, through Caddy, at https://localhost/mcp.
+The admin panel is at http://127.0.0.1:8001/admin. The MCP server is at http://127.0.0.1:8000/mcp and, through Caddy, at https://localhost/mcp.
 
 On a server the admin port is bound to localhost only. Open it through an SSH tunnel:
 
