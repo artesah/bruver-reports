@@ -34,9 +34,13 @@ class ComposeResult(BaseModel):
     content: str
 
 
+def as_data(text: str) -> str:
+    return text.replace("<", "‹").replace(">", "›")
+
+
 def report_input(state: ReportGraphState) -> str:
     earlier = "\n".join(
-        f"[{to_local(fragment['created_at']).strftime('%H:%M')}] {fragment['text']}"
+        f"[{to_local(fragment['created_at']).strftime('%H:%M')}] {as_data(fragment['text'])}"
         for fragment in state["fragments"]
     )
     instruction = state.get("instruction") or "none"
@@ -44,7 +48,7 @@ def report_input(state: ReportGraphState) -> str:
         f"<reglament>\n{state['reglament_prompt']}\n</reglament>\n\n"
         f"<instruction>\n{instruction}\n</instruction>\n\n"
         f"<earlier_messages>\n{earlier}\n</earlier_messages>\n\n"
-        f"<new_message>\n{state['text']}\n</new_message>"
+        f"<new_message>\n{as_data(state['text'])}\n</new_message>"
     )
 
 
@@ -61,7 +65,7 @@ class Nodes:
         result = await self.llm.complete(
             settings.model_filter,
             FILTER_PROMPT,
-            f"<message>\n{state['text']}\n</message>",
+            f"<message>\n{as_data(state['text'])}\n</message>",
             FilterResult,
             settings.reasoning_filter,
         )

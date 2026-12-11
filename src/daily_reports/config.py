@@ -26,8 +26,6 @@ class Settings(BaseSettings):
     weekend_days: list[int] = [5, 6]
 
     mcp_domain: str = "localhost"
-    mcp_port: int = 8000
-    admin_port: int = 8001
 
     @property
     def tz(self) -> ZoneInfo:

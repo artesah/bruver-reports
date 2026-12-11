@@ -1,7 +1,11 @@
+from datetime import UTC, datetime
+
 import pytest
 
 from daily_reports.domain.models import EmployeeStatus
 from daily_reports.domain.services import employees
+
+NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
 
 
 async def test_register_creates_pending(session):
@@ -54,8 +58,9 @@ async def test_get_by_telegram_chat_id(session, make_employee):
 )
 async def test_decide_pending(session, make_employee, approve, expected):
     employee = await make_employee(status=EmployeeStatus.pending)
-    decided = await employees.decide(session, employee.id, approve)
+    decided = await employees.decide(session, employee.id, approve, NOW)
     assert decided.status == expected
+    assert (decided.created_at == NOW) == approve
     assert decided.chat is not None
 
 
@@ -64,12 +69,12 @@ async def test_decide_pending(session, make_employee, approve, expected):
 )
 async def test_decide_not_pending(session, make_employee, status):
     employee = await make_employee(status=status)
-    assert await employees.decide(session, employee.id, True) is None
+    assert await employees.decide(session, employee.id, True, NOW) is None
     assert employee.status == status
 
 
 async def test_decide_missing(session):
-    assert await employees.decide(session, 12345, True) is None
+    assert await employees.decide(session, 12345, True, NOW) is None
 
 
 async def test_list_active(session, make_employee):

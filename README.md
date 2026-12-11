@@ -50,7 +50,6 @@ All settings are in `.env`. Defaults are in `.env.example`.
 | `TIMEZONE` | Time zone for deadlines |
 | `WEEKEND_DAYS` | Days without reports, 0 is Monday |
 | `MCP_DOMAIN` | Domain served by Caddy, `localhost` for local runs |
-| `MCP_PORT`, `ADMIN_PORT` | Ports of `mcp` and `admin` |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Database credentials |
 
 Compose builds `DATABASE_URL` from the `POSTGRES_*` variables. Outside compose, set `DATABASE_URL` yourself.

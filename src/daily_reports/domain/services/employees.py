@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -40,13 +42,17 @@ async def register(
     return employee, send_request
 
 
-async def decide(session: AsyncSession, employee_id: int, approve: bool) -> Employee | None:
+async def decide(
+    session: AsyncSession, employee_id: int, approve: bool, now: datetime
+) -> Employee | None:
     employee = await session.scalar(
         select(Employee).where(Employee.id == employee_id).options(selectinload(Employee.chat))
     )
     if employee is None or employee.status != EmployeeStatus.pending:
         return None
     employee.status = EmployeeStatus.active if approve else EmployeeStatus.rejected
+    if approve:
+        employee.created_at = now
     await session.flush()
     return employee
 

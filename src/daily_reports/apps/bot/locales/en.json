@@ -30,6 +30,7 @@
   "pause_pick_end_date": "Pick the last day of the pause.",
   "pause_pick_reason": "Pick the reason.",
   "pause_enter_comment": "Write the reason.",
+  "pause_comment_too_long": "The reason is too long, keep it under {limit} characters.",
   "pause_sent": "Pause request sent to the manager.",
   "pause_approved": "Pause {date_from} – {date_to} approved.",
   "pause_rejected": "Pause {date_from} – {date_to} rejected.",

@@ -1,7 +1,10 @@
-from datetime import date, timedelta
+import logging
+from datetime import UTC, date, datetime, timedelta
 
 from aiogram import Bot, Router, F
 from aiogram.filters import Command, or_f
+from aiogram.dispatcher.event.bases import SkipHandler
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters.callback_data import CallbackData
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -27,9 +30,13 @@ from daily_reports.domain.clock import local_date
 from daily_reports.domain.models import PauseReason
 from daily_reports.domain.services import pauses
 
+logger = logging.getLogger(__name__)
+
 router = Router()
 
 MAX_DAYS = 30
+MAX_COMMENT = 500
+COMMENT_TIMEOUT = timedelta(minutes=15)
 DAYS_PER_ROW = 6
 
 
@@ -164,28 +171,43 @@ async def pick_reason(
     callback: CallbackQuery, callback_data: ReasonCb, state: FSMContext, bot: Bot
 ):
     if callback_data.reason == PauseReason.other:
-        await state.update_data(reason=callback_data.reason.value)
+        await state.update_data(
+            reason=callback_data.reason.value,
+            comment_until=(datetime.now(UTC) + COMMENT_TIMEOUT).isoformat(),
+        )
         await state.set_state(PauseStates.comment)
         await callback.message.edit_text(t("pause_enter_comment"))
         await callback.answer()
         return
-    await submit(bot, state, callback_data.reason, None)
-    await callback.message.edit_text(t("pause_sent"))
+    await callback.message.edit_text(
+        await submit(bot, state, callback.message.chat.id, callback_data.reason, None)
+    )
     await callback.answer()
 
 
 @router.message(PauseStates.comment, is_plain_text)
 async def pick_comment(message: Message, state: FSMContext, bot: Bot):
+    if message.date > datetime.fromisoformat((await state.get_data())["comment_until"]):
+        await state.clear()
+        raise SkipHandler()
     comment = message.text.strip()
     if not comment:
         await message.answer(t("pause_enter_comment"))
         return
-    await submit(bot, state, PauseReason.other, comment)
-    await message.answer(t("pause_sent"))
+    if len(comment) > MAX_COMMENT:
+        await message.answer(t("pause_comment_too_long", limit=MAX_COMMENT))
+        return
+    await message.answer(await submit(bot, state, message.chat.id, PauseReason.other, comment))
 
 
-async def submit(bot: Bot, state: FSMContext, reason: PauseReason, comment: str | None):
+async def submit(
+    bot: Bot, state: FSMContext, chat_id: int, reason: PauseReason, comment: str | None
+) -> str:
     data = await state.get_data()
+    await state.clear()
+    refused = status_text(await load_employee(chat_id))
+    if refused:
+        return refused
     date_from = date.fromisoformat(data["start"])
     date_to = date.fromisoformat(data["end"])
     async with session_factory() as session:
@@ -193,7 +215,6 @@ async def submit(bot: Bot, state: FSMContext, reason: PauseReason, comment: str 
             session, data["employee_id"], date_from, date_to, reason, comment
         )
         await session.commit()
-    await state.clear()
     text = t(
         "manager_pause_request",
         name=data["name"],
@@ -201,9 +222,13 @@ async def submit(bot: Bot, state: FSMContext, reason: PauseReason, comment: str 
         date_to=date_to.isoformat(),
         reason=comment or t(f"reason_{reason.value}"),
     )
-    await bot.send_message(
-        settings.manager_telegram_id, text, reply_markup=pause_keyboard(pause.id)
-    )
+    try:
+        await bot.send_message(
+            settings.manager_telegram_id, text, reply_markup=pause_keyboard(pause.id)
+        )
+    except TelegramAPIError:
+        logger.exception("Pause request %s was not sent to the manager", pause.id)
+    return t("pause_sent")
 
 
 @router.callback_query(

@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from aiogram import Bot, Router
 from aiogram.filters.callback_data import CallbackData
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
@@ -51,7 +53,9 @@ async def decide_access(callback: CallbackQuery, callback_data: AccessDecision, 
         await callback.answer()
         return
     async with session_factory() as session:
-        employee = await employees.decide(session, callback_data.employee_id, callback_data.approve)
+        employee = await employees.decide(
+            session, callback_data.employee_id, callback_data.approve, datetime.now(UTC)
+        )
         await session.commit()
     if employee is None:
         await callback.answer(t("manager_already_decided"), show_alert=True)
