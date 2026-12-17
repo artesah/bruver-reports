@@ -55,7 +55,11 @@ services:
       MCP_DOMAIN: ${MCP_DOMAIN}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN}
       ADMIN_USER: ${ADMIN_USER}
-      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    command:
+      - sh
+      - -c
+      - export ADMIN_PASSWORD_HASH="$$(caddy hash-password --plaintext "$$ADMIN_PASSWORD")" && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
     ports:
       - "80:80"
       - "443:443"
