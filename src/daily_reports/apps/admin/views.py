@@ -7,6 +7,7 @@ from starlette.requests import Request
 from starlette.responses import RedirectResponse
 from wtforms import SelectField
 
+from daily_reports.clients import storage
 from daily_reports.clients.db import session_factory
 from daily_reports.domain.models import (
     Chat,
@@ -122,6 +123,14 @@ def paragraph(model, attribute):
     )
 
 
+def listen(model, attribute):
+    if not model.audio_key:
+        return ""
+    return Markup('<a href="{}" target="_blank" rel="noopener">Listen</a>').format(
+        storage.link(model.audio_key)
+    )
+
+
 class ReportAdmin(ModelView, model=Report):
     can_create = False
     can_edit = False
@@ -147,13 +156,14 @@ class FragmentAdmin(ModelView, model=Fragment):
         "report.employee",
         "report.date",
         Fragment.source,
+        Fragment.audio_key,
         Fragment.text,
         Fragment.created_at,
     ]
-    column_labels = {"report.employee": "Employee", "report.date": "Date"}
+    column_labels = {"report.employee": "Employee", "report.date": "Date", "audio_key": "Voice"}
     column_default_sort = [("created_at", True)]
-    column_formatters = {Fragment.text: paragraph}
-    column_formatters_detail = {Fragment.text: paragraph}
+    column_formatters = {Fragment.text: paragraph, Fragment.audio_key: listen}
+    column_formatters_detail = {Fragment.text: paragraph, Fragment.audio_key: listen}
 
 
 class CheckAdmin(ModelView, model=Check):

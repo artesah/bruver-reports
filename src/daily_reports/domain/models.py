@@ -159,6 +159,7 @@ class Fragment(Base):
     report_id: Mapped[int] = mapped_column(ForeignKey("reports.id", ondelete="CASCADE"))
     source: Mapped[FragmentSource] = mapped_column(Enum(FragmentSource, name="fragment_source"))
     text: Mapped[str]
+    audio_key: Mapped[str | None]
     created_at: Mapped[datetime] = created_at_column()
 
     report: Mapped[Report] = relationship(back_populates="fragments")

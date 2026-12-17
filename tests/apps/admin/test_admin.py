@@ -175,6 +175,27 @@ async def test_history_pages_show_employee_and_wrap_long_text(http, session, dat
     assert "&lt;b&gt;x&lt;/b&gt;" in (await http.get("/admin/fragment/list")).text
 
 
+async def test_fragment_voice_has_listen_link(http, session, data, monkeypatch):
+    from daily_reports.clients import storage
+    from daily_reports.config import settings
+
+    monkeypatch.setattr(settings, "s3_endpoint_url", "http://s3.test")
+    monkeypatch.setattr(settings, "s3_region", "us-east-1")
+    monkeypatch.setattr(settings, "s3_bucket", "voices")
+    monkeypatch.setattr(settings, "s3_access_key_id", "key")
+    monkeypatch.setattr(settings, "s3_secret_access_key", "secret")
+    storage.client.cache_clear()
+    fragment = data[2]
+    fragment.audio_key = "reports/voice/1.ogg"
+    await session.commit()
+    for url in ["/admin/fragment/list", f"/admin/fragment/details/{fragment.id}"]:
+        page = (await http.get(url)).text
+        assert re.search(
+            r'<a href="http://s3\.test/voices/reports/voice/1\.ogg\?[^"]+"[^>]*>Listen</a>', page
+        )
+    storage.client.cache_clear()
+
+
 async def test_create_pause_validation(http, session, data):
     employee = data[0]
     base = {"employee": employee.id, "reason": "other", "reason_comment": ""}

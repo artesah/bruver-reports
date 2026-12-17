@@ -4,7 +4,7 @@
   "start_blocked": "No access.",
   "help": "Send your daily report as text or voice.\n/reglament – current reglament\n/pause – request a pause",
   "access_approved": "Access approved.",
-  "consent": "By continuing you accept that your messages are processed by AI.",
+  "consent": "By continuing you accept that your messages are processed by AI and your voice messages are stored.",
   "access_rejected": "Access rejected. Send /start to request again.",
   "manager_start": "You are the manager. Access and pause requests will come here.",
   "manager_access_request": "Access request: {name} (@{username})",

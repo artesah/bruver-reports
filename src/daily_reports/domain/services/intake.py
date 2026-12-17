@@ -1,14 +1,15 @@
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Any, Protocol
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from daily_reports.clients import storage
 from daily_reports.domain.clock import to_local
-from daily_reports.domain.models import Employee, FragmentSource, Reglament
+from daily_reports.domain.models import Employee, Fragment, FragmentSource, Reglament
 from daily_reports.domain.services import reglaments, reports
 
 logger = logging.getLogger(__name__)
@@ -80,6 +81,8 @@ async def process_message(
     report, fragment = await reports.add_fragment(
         session, employee.id, day, source, result["text"], received_at
     )
+    if audio and storage.enabled():
+        await save_voice(fragment, audio, day, employee.id)
     if already_submitted:
         await session.commit()
         return IntakeResult(Outcome.saved_after_submit)
@@ -98,3 +101,13 @@ async def process_message(
     await session.commit()
     outcome = Outcome.accepted if result["accepted"] else Outcome.rejected
     return IntakeResult(outcome, reason=result["reason"])
+
+
+async def save_voice(fragment: Fragment, audio: bytes, day: date, employee_id: int) -> None:
+    key = storage.voice_key(day, employee_id, fragment.id)
+    try:
+        await storage.upload(key, audio, "audio/ogg")
+    except Exception:
+        logger.exception("Voice upload failed for fragment %s", fragment.id)
+        return
+    fragment.audio_key = key

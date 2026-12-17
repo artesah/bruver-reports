@@ -218,3 +218,85 @@ async def test_load_audio_error_returns_retry(session, make_employee, make_regla
     )
     assert result.outcome == Outcome.retry
     assert graph.states == []
+
+
+@pytest.fixture
+def uploads(monkeypatch):
+    from daily_reports.clients import storage
+    from daily_reports.config import settings
+
+    calls = []
+
+    async def upload(key, data, content_type):
+        calls.append((key, data, content_type))
+
+    monkeypatch.setattr(settings, "s3_bucket", "bucket")
+    monkeypatch.setattr(settings, "s3_prefix", "reports/")
+    monkeypatch.setattr(storage, "upload", upload)
+    return calls
+
+
+async def run_voice(session, graph, employee):
+    async def load_audio():
+        return b"ogg"
+
+    return await run(
+        session, graph, employee, text=None, source=FragmentSource.voice, load_audio=load_audio
+    )
+
+
+async def stored_fragment(session, employee):
+    report = await reports.get_day_report(session, employee.id, DAY)
+    return report.fragments[-1] if report else None
+
+
+async def test_voice_is_stored_and_linked(session, make_employee, make_reglament, uploads):
+    employee = await make_employee()
+    await make_reglament()
+    result = await run_voice(session, FakeGraph(accepted()), employee)
+    assert result.outcome == Outcome.accepted
+    fragment = await stored_fragment(session, employee)
+    key = f"reports/voice/{DAY.isoformat()}/{employee.id}/{fragment.id}.ogg"
+    assert uploads == [(key, b"ogg", "audio/ogg")]
+    assert fragment.audio_key == key
+
+
+async def test_voice_upload_failure_keeps_report(
+    session, make_employee, make_reglament, uploads, monkeypatch
+):
+    from daily_reports.clients import storage
+
+    async def broken(key, data, content_type):
+        raise OSError("s3 down")
+
+    monkeypatch.setattr(storage, "upload", broken)
+    employee = await make_employee()
+    await make_reglament()
+    result = await run_voice(session, FakeGraph(accepted()), employee)
+    assert result.outcome == Outcome.accepted
+    fragment = await stored_fragment(session, employee)
+    assert fragment.audio_key is None
+    assert await count_checks(session) == 1
+
+
+async def test_irrelevant_voice_and_text_are_not_uploaded(
+    session, make_employee, make_reglament, uploads
+):
+    employee = await make_employee()
+    await make_reglament()
+    await run_voice(session, FakeGraph({"relevant": False, "text": "hi"}), employee)
+    await run(session, FakeGraph(accepted()), employee)
+    assert uploads == []
+
+
+async def test_voice_not_uploaded_without_bucket(
+    session, make_employee, make_reglament, uploads, monkeypatch
+):
+    from daily_reports.config import settings
+
+    monkeypatch.setattr(settings, "s3_bucket", "")
+    employee = await make_employee()
+    await make_reglament()
+    await run_voice(session, FakeGraph(accepted()), employee)
+    assert uploads == []
+    assert (await stored_fragment(session, employee)).audio_key is None

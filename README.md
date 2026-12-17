@@ -47,6 +47,10 @@ All settings are in `.env`. Defaults are in `.env.example`.
 | `LLM_MAX_TOKENS` | Token limit per LLM call |
 | `MODEL_TRANSCRIBE`, `MODEL_FILTER`, `MODEL_CHECK`, `MODEL_COMPOSE` | Models for transcribing voice, filtering, checking and composing |
 | `REASONING_FILTER`, `REASONING_CHECK`, `REASONING_COMPOSE` | Reasoning effort per step, empty means off |
+| `S3_ENDPOINT_URL`, `S3_REGION` | S3-compatible storage for voice files, endpoint can stay empty for AWS |
+| `S3_BUCKET` | Bucket for voice files, empty means voice files are not stored |
+| `S3_PREFIX` | Base folder inside the bucket, files go to `<prefix>/voice/<date>/<employee_id>/<fragment_id>.ogg` |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | S3 credentials |
 | `TIMEZONE` | Time zone for deadlines |
 | `WEEKEND_DAYS` | Days without reports, 0 is Monday |
 | `MCP_DOMAIN` | Domain served by Caddy, `localhost` for local runs |
@@ -69,7 +73,7 @@ uv run pytest -m live
 uv run black .
 ```
 
-`pytest` needs Docker (it starts a Postgres container) unless `TEST_DATABASE_URL` is set. `-m live` makes real OpenRouter calls.
+`pytest` needs Docker (it starts a Postgres container) unless `TEST_DATABASE_URL` is set. `-m live` makes real OpenRouter calls and an upload to the configured S3 bucket.
 
 ## Deploy
 

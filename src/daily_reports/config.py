@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     reasoning_check: str = "high"
     reasoning_compose: str = "medium"
 
+    s3_endpoint_url: str = ""
+    s3_region: str = ""
+    s3_bucket: str = ""
+    s3_prefix: str = ""
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+
     timezone: str = "Europe/Kyiv"
     weekend_days: list[int] = [5, 6]
 
