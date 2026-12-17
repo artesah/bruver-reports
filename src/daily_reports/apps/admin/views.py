@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, time
 
+from markupsafe import Markup
 from sqladmin import ModelView, action
 from sqladmin.secret import Secret
 from starlette.requests import Request
@@ -115,12 +116,26 @@ class ReglamentAdmin(ModelView, model=Reglament):
             model.version = await reglaments.next_version(session)
 
 
+def paragraph(model, attribute):
+    return Markup('<div style="white-space: pre-wrap">{}</div>').format(
+        getattr(model, attribute) or ""
+    )
+
+
 class ReportAdmin(ModelView, model=Report):
     can_create = False
     can_edit = False
     can_delete = False
-    column_list = [Report.id, Report.employee, Report.date, Report.submitted, Report.updated_at]
+    column_list = [
+        Report.id,
+        Report.employee,
+        Report.date,
+        Report.submitted,
+        Report.created_at,
+        Report.updated_at,
+    ]
     column_default_sort = [("date", True)]
+    column_formatters_detail = {Report.content: paragraph}
 
 
 class FragmentAdmin(ModelView, model=Fragment):
@@ -129,20 +144,35 @@ class FragmentAdmin(ModelView, model=Fragment):
     can_delete = False
     column_list = [
         Fragment.id,
-        Fragment.report,
+        "report.employee",
+        "report.date",
         Fragment.source,
         Fragment.text,
         Fragment.created_at,
     ]
+    column_labels = {"report.employee": "Employee", "report.date": "Date"}
     column_default_sort = [("created_at", True)]
+    column_formatters = {Fragment.text: paragraph}
+    column_formatters_detail = {Fragment.text: paragraph}
 
 
 class CheckAdmin(ModelView, model=Check):
     can_create = False
     can_edit = False
     can_delete = False
-    column_list = [Check.id, Check.fragment, Check.reglament, Check.accepted, Check.created_at]
+    column_list = [
+        Check.id,
+        "fragment.report.employee",
+        "fragment.report.date",
+        Check.accepted,
+        Check.reason,
+        Check.reglament,
+        Check.created_at,
+    ]
+    column_labels = {"fragment.report.employee": "Employee", "fragment.report.date": "Date"}
     column_default_sort = [("created_at", True)]
+    column_formatters = {Check.reason: paragraph}
+    column_formatters_detail = {Check.reason: paragraph}
 
 
 class McpTokenAdmin(ModelView, model=McpToken):

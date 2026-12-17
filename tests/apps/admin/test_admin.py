@@ -154,6 +154,27 @@ async def test_employee_form_offers_only_active_and_blocked(http, data):
     assert response.status_code == 400
 
 
+async def test_history_pages_show_employee_and_wrap_long_text(http, session, data):
+    employee, report, fragment, check, _ = data
+    wrapped = '<div style="white-space: pre-wrap">'
+    for url, text in [
+        ("/admin/fragment/list", "did stuff"),
+        ("/admin/check/list", "ok"),
+        (f"/admin/report/details/{report.id}", "Final"),
+    ]:
+        page = (await http.get(url)).text
+        assert f"{wrapped}{text}</div>" in page
+    for url in ["/admin/fragment/list", "/admin/check/list"]:
+        assert employee.name in (await http.get(url)).text
+    empty = await reports.add_fragment(
+        session, employee.id, date(2026, 3, 5), FragmentSource.text, "<b>x</b>", MOMENT
+    )
+    await session.commit()
+    page = (await http.get(f"/admin/report/details/{empty[0].id}")).text
+    assert f"{wrapped}</div>" in page
+    assert "&lt;b&gt;x&lt;/b&gt;" in (await http.get("/admin/fragment/list")).text
+
+
 async def test_create_pause_validation(http, session, data):
     employee = data[0]
     base = {"employee": employee.id, "reason": "other", "reason_comment": ""}
