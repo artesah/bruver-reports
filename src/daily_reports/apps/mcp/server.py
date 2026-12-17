@@ -14,8 +14,4 @@ mcp = FastMCP(
 )
 read.register(mcp)
 
-app = mcp.http_app(
-    path="/mcp",
-    stateless_http=True,
-    allowed_hosts=[settings.mcp_domain, "localhost", "127.0.0.1"],
-)
+app = mcp.http_app(path="/mcp", stateless_http=True)
