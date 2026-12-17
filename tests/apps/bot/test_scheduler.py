@@ -113,9 +113,9 @@ async def test_summary_at_window_end(session, make_employee, make_reglament):
     assert target == MANAGER
     assert text == (
         "Summary for 2026-01-12, window 16:00–22:00\n\n"
-        "Submitted 1/3:\nSubmitted – fragments: 2, accepted 18:40\n\n"
-        "Not submitted 1/3:\nWaiting – fragments: 1\n\n"
-        "Paused 1/3:\nPaused – fragments: 0"
+        "✅ Submitted 1/3:\nSubmitted – fragments: 2, accepted 18:40\n\n"
+        "❌ Not submitted 1/3:\nWaiting – fragments: 1\n\n"
+        "⏸️ Paused 1/3:\nPaused – fragments: 0"
     )
 
 
@@ -125,7 +125,7 @@ async def test_summary_empty_groups(session, make_employee, make_reglament):
     await tick(bot, WINDOW_END_UTC)
     assert bot.sent[0][1] == (
         "Summary for 2026-01-12, window 16:00–22:00\n\n"
-        "Submitted 0/0:\n–\n\nNot submitted 0/0:\n–\n\nPaused 0/0:\n–"
+        "✅ Submitted 0/0:\n–\n\n❌ Not submitted 0/0:\n–\n\n⏸️ Paused 0/0:\n–"
     )
 
 
