@@ -5,7 +5,15 @@ import pytest
 from daily_reports.apps.bot.scheduler import tick
 from daily_reports.apps.bot.texts import t
 from daily_reports.config import settings
-from daily_reports.domain.models import EmployeeStatus, Pause, PauseReason, PauseStatus, Report
+from daily_reports.domain.models import (
+    EmployeeStatus,
+    FragmentSource,
+    Pause,
+    PauseReason,
+    PauseStatus,
+    Report,
+)
+from daily_reports.domain.services import reports
 from tests.apps.bot.fakes import FakeBot
 
 MANAGER = 999
@@ -77,19 +85,37 @@ async def test_nothing_without_reglament(session, make_employee):
 
 
 async def test_summary_at_window_end(session, make_employee, make_reglament):
-    await make_reglament()
-    await setup_team(session, make_employee)
+    reglament = await make_reglament()
+    submitted, _, waiting = await setup_team(session, make_employee)
+    for minute, accepted in [(10, False), (40, True)]:
+        report, fragment = await reports.add_fragment(
+            session,
+            submitted.id,
+            DAY,
+            FragmentSource.text,
+            "x",
+            datetime(2026, 1, 12, 16, minute, tzinfo=UTC),
+        )
+        await reports.save_check(session, report, fragment, reglament.id, accepted, "r", None)
+    await reports.add_fragment(
+        session,
+        waiting.id,
+        DAY,
+        FragmentSource.voice,
+        "y",
+        datetime(2026, 1, 12, 17, 0, tzinfo=UTC),
+    )
+    await session.commit()
     bot = FakeBot()
     await tick(bot, WINDOW_END_UTC)
     assert len(bot.sent) == 1
     target, text, _ = bot.sent[0]
     assert target == MANAGER
-    assert text == t(
-        "summary",
-        date="2026-01-12",
-        submitted="Submitted",
-        not_submitted="Waiting",
-        paused="Paused",
+    assert text == (
+        "Summary for 2026-01-12, window 16:00–22:00\n\n"
+        "✅ Submitted 1/3:\nSubmitted – fragments: 2, accepted 18:40\n\n"
+        "❌ Not submitted 1/3:\nWaiting – fragments: 1\n\n"
+        "⏸️ Paused 1/3:\nPaused – fragments: 0"
     )
 
 
@@ -97,9 +123,9 @@ async def test_summary_empty_groups(session, make_employee, make_reglament):
     await make_reglament()
     bot = FakeBot()
     await tick(bot, WINDOW_END_UTC)
-    dash = t("summary_empty_group")
-    assert bot.sent[0][1] == t(
-        "summary", date="2026-01-12", submitted=dash, not_submitted=dash, paused=dash
+    assert bot.sent[0][1] == (
+        "Summary for 2026-01-12, window 16:00–22:00\n\n"
+        "✅ Submitted 0/0:\n–\n\n❌ Not submitted 0/0:\n–\n\n⏸️ Paused 0/0:\n–"
     )
 
 

@@ -1,5 +1,5 @@
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time
 
 from aiogram import Bot
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -10,12 +10,41 @@ from daily_reports.config import settings
 from daily_reports.domain.clock import is_weekend, to_local
 from daily_reports.domain.models import Employee
 from daily_reports.domain.services import reglaments, statuses
+from daily_reports.domain.services.statuses import Summary
 
 logger = logging.getLogger(__name__)
 
 
-def names(group: list[Employee]) -> str:
-    return "\n".join(e.name for e in group) or t("summary_empty_group")
+def summary_lines(group: list[Employee], summary: Summary) -> str:
+    lines = []
+    for employee in group:
+        fragments = summary.fragments.get(employee.id, 0)
+        accepted_at = summary.accepted_at.get(employee.id)
+        if accepted_at:
+            time = to_local(accepted_at).strftime("%H:%M")
+            lines.append(
+                t("summary_line_accepted", name=employee.name, fragments=fragments, time=time)
+            )
+        else:
+            lines.append(t("summary_line", name=employee.name, fragments=fragments))
+    return "\n".join(lines) or t("summary_empty_group")
+
+
+def summary_text(day: date, start: time, end: time, summary: Summary) -> str:
+    total = len(summary.submitted) + len(summary.not_submitted) + len(summary.paused)
+    return t(
+        "summary",
+        date=day.isoformat(),
+        start=start.strftime("%H:%M"),
+        end=end.strftime("%H:%M"),
+        total=total,
+        submitted_count=len(summary.submitted),
+        not_submitted_count=len(summary.not_submitted),
+        paused_count=len(summary.paused),
+        submitted=summary_lines(summary.submitted, summary),
+        not_submitted=summary_lines(summary.not_submitted, summary),
+        paused=summary_lines(summary.paused, summary),
+    )
 
 
 async def tick(bot: Bot, now: datetime):
@@ -41,13 +70,7 @@ async def tick(bot: Bot, now: datetime):
         except Exception:
             logger.exception("Reminder failed for employee %s", employee.id)
     if summary is not None:
-        text = t(
-            "summary",
-            date=day.isoformat(),
-            submitted=names(summary.submitted),
-            not_submitted=names(summary.not_submitted),
-            paused=names(summary.paused),
-        )
+        text = summary_text(day, reglament.window_start, reglament.window_end, summary)
         await bot.send_message(settings.manager_telegram_id, text)
 
 

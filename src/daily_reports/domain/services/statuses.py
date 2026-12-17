@@ -2,10 +2,11 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from enum import StrEnum
 
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from daily_reports.domain.clock import is_weekend, local_date
-from daily_reports.domain.models import Employee, Pause, Report
+from daily_reports.domain.models import Check, Employee, Fragment, Pause, Report
 from daily_reports.domain.services import employees, pauses, reports
 
 
@@ -34,6 +35,8 @@ class Summary:
     submitted: list[Employee]
     not_submitted: list[Employee]
     paused: list[Employee]
+    fragments: dict[int, int]
+    accepted_at: dict[int, datetime]
 
 
 def _cell(
@@ -109,10 +112,25 @@ async def _split(session: AsyncSession, day: date) -> tuple[list[Employee], set[
 
 async def get_summary(session: AsyncSession, day: date) -> Summary:
     active, submitted, paused = await _split(session, day)
+    counts = await session.execute(
+        select(Report.employee_id, func.count(Fragment.id))
+        .join(Fragment, Fragment.report_id == Report.id)
+        .where(Report.date == day)
+        .group_by(Report.employee_id)
+    )
+    accepted = await session.execute(
+        select(Report.employee_id, func.min(Fragment.created_at))
+        .join(Fragment, Fragment.report_id == Report.id)
+        .join(Check, Check.fragment_id == Fragment.id)
+        .where(Report.date == day, Check.accepted)
+        .group_by(Report.employee_id)
+    )
     return Summary(
         submitted=[e for e in active if e.id in submitted],
         paused=[e for e in active if e.id not in submitted and e.id in paused],
         not_submitted=[e for e in active if e.id not in submitted and e.id not in paused],
+        fragments=dict(counts.all()),
+        accepted_at=dict(accepted.all()),
     )
 
 
