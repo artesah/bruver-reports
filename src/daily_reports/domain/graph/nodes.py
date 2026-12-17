@@ -58,7 +58,7 @@ class Nodes:
 
     async def transcribe(self, state: ReportGraphState) -> dict:
         mp3 = await to_mp3(state["audio"])
-        text = await self.llm.transcribe(settings.model_stt, mp3)
+        text = await self.llm.transcribe(settings.model_transcribe, mp3)
         return {"text": text}
 
     async def filter(self, state: ReportGraphState) -> dict:

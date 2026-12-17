@@ -109,7 +109,7 @@ async def test_voice_is_transcribed(monkeypatch):
     )
     state = make_state(kind="voice", text=None, audio=b"ogg")
     result = await graph_for(llm).ainvoke(state)
-    assert llm.transcribed == [(settings.model_stt, b"mp3:ogg")]
+    assert llm.transcribed == [(settings.model_transcribe, b"mp3:ogg")]
     assert result["text"] == "spoken text"
     assert "spoken text" in llm.calls[0][2]
     assert result["content"] == "the report"

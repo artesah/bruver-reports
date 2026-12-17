@@ -45,7 +45,7 @@ All settings are in `.env`. Defaults are in `.env.example`.
 | `OPENROUTER_API_KEY` | OpenRouter key |
 | `OPENROUTER_BASE_URL` | OpenRouter API URL |
 | `LLM_MAX_TOKENS` | Token limit per LLM call |
-| `MODEL_STT`, `MODEL_FILTER`, `MODEL_CHECK`, `MODEL_COMPOSE` | Models for speech-to-text, filtering, checking and composing |
+| `MODEL_TRANSCRIBE`, `MODEL_FILTER`, `MODEL_CHECK`, `MODEL_COMPOSE` | Models for transcribing voice, filtering, checking and composing |
 | `REASONING_FILTER`, `REASONING_CHECK`, `REASONING_COMPOSE` | Reasoning effort per step, empty means off |
 | `TIMEZONE` | Time zone for deadlines |
 | `WEEKEND_DAYS` | Days without reports, 0 is Monday |

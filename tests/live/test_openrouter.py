@@ -82,5 +82,5 @@ async def test_transcribe(client, tmp_path):
         process = await asyncio.create_subprocess_exec(*command)
         assert await process.wait() == 0
     mp3 = await to_mp3(ogg.read_bytes())
-    text = await client.transcribe(settings.model_stt, mp3)
+    text = await client.transcribe(settings.model_transcribe, mp3)
     assert "login" in text.lower()
