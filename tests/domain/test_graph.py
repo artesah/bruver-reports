@@ -194,6 +194,15 @@ async def test_transcribe_error_propagates(monkeypatch):
         await graph_for(llm).ainvoke(make_state(kind="voice", audio=b"x"))
 
 
+async def test_filter_sees_reglament_and_message():
+    llm = FakeLLM({FilterResult: YES, CheckResult: ACCEPT, ComposeResult: COMPOSE})
+    await graph_for(llm).ainvoke(make_state())
+    _, _, user, schema, _ = llm.calls[0]
+    assert schema is FilterResult
+    assert "<reglament>\nReport what was done\n</reglament>" in user
+    assert "<message>\nfixed the login bug\n</message>" in user
+
+
 async def test_check_user_message_contents():
     llm = FakeLLM({FilterResult: YES, CheckResult: ACCEPT, ComposeResult: COMPOSE})
     await graph_for(llm).ainvoke(make_state())

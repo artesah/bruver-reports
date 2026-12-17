@@ -65,6 +65,7 @@ class Nodes:
         result = await self.llm.complete(
             settings.model_filter,
             FILTER_PROMPT,
+            f"<reglament>\n{state['reglament_prompt']}\n</reglament>\n\n"
             f"<message>\n{as_data(state['text'])}\n</message>",
             FilterResult,
             settings.reasoning_filter,
