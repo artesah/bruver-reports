@@ -1,0 +1,35 @@
+name: tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_call:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: reports
+          POSTGRES_PASSWORD: reports
+          POSTGRES_DB: reports_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U reports"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://reports:reports@localhost:5432/reports_test
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - run: uv run black --check .
+      - run: uv run pytest
