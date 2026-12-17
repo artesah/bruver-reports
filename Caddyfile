@@ -1,3 +1,10 @@
 {$MCP_DOMAIN} {
 	reverse_proxy mcp:8000
 }
+
+{$ADMIN_DOMAIN} {
+	basic_auth {
+		{$ADMIN_USER} {$ADMIN_PASSWORD_HASH}
+	}
+	reverse_proxy admin:8001
+}

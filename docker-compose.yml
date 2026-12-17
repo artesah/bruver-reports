@@ -53,6 +53,9 @@ services:
     image: caddy:2-alpine
     environment:
       MCP_DOMAIN: ${MCP_DOMAIN}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN}
+      ADMIN_USER: ${ADMIN_USER}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH}
     ports:
       - "80:80"
       - "443:443"
@@ -62,6 +65,7 @@ services:
       - caddy_config:/config
     depends_on:
       - mcp
+      - admin
     restart: unless-stopped
 
   backup:

@@ -26,13 +26,19 @@ Fill in `BOT_TOKEN`, `OPENROUTER_API_KEY` and `MANAGER_TELEGRAM_ID`, then:
 docker compose up -d --build
 ```
 
-The admin panel is at http://127.0.0.1:8001/admin. The MCP server is at http://127.0.0.1:8000/mcp and, through Caddy, at https://localhost/mcp.
+The admin panel is at https://<ADMIN_DOMAIN>/admin behind a login and password (locally https://admin.localhost/admin), and without a password at http://127.0.0.1:8001/admin. The MCP server is at http://127.0.0.1:8000/mcp and, through Caddy, at https://localhost/mcp.
 
-On a server the admin port is bound to localhost only. Open it through an SSH tunnel:
+Caddy checks the admin password with basic auth. Create the password hash and put it into `.env` in single quotes, because the hash contains `$`:
 
 ```
-ssh -L 8001:127.0.0.1:8001 user@server
+docker compose run --rm caddy caddy hash-password
 ```
+
+```
+ADMIN_PASSWORD_HASH='$2a$14$...'
+```
+
+Use a long random password: the admin panel can delete data and issue MCP tokens. On a server the direct port 8001 stays bound to localhost and is still reachable through an SSH tunnel: `ssh -L 8001:127.0.0.1:8001 user@server`.
 
 ## Environment variables
 
@@ -54,6 +60,7 @@ All settings are in `.env`. Defaults are in `.env.example`.
 | `TIMEZONE` | Time zone for deadlines |
 | `WEEKEND_DAYS` | Days without reports, 0 is Monday |
 | `MCP_DOMAIN` | Domain served by Caddy, `localhost` for local runs |
+| `ADMIN_DOMAIN`, `ADMIN_USER`, `ADMIN_PASSWORD_HASH` | Domain, login and bcrypt password hash for the admin panel behind Caddy |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Database credentials |
 
 Compose builds `DATABASE_URL` from the `POSTGRES_*` variables. Outside compose, set `DATABASE_URL` yourself.
