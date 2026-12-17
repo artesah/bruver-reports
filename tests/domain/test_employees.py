@@ -19,7 +19,6 @@ async def test_register_creates_pending(session):
 @pytest.mark.parametrize(
     "status,expected_send,expected_status",
     [
-        (EmployeeStatus.rejected, True, EmployeeStatus.pending),
         (EmployeeStatus.pending, False, EmployeeStatus.pending),
         (EmployeeStatus.active, False, EmployeeStatus.active),
         (EmployeeStatus.blocked, False, EmployeeStatus.blocked),
@@ -52,21 +51,15 @@ async def test_get_by_telegram_chat_id(session, make_employee):
     assert await employees.get_by_telegram_chat_id(session, 999) is None
 
 
-@pytest.mark.parametrize(
-    "approve,expected",
-    [(True, EmployeeStatus.active), (False, EmployeeStatus.rejected)],
-)
-async def test_decide_pending(session, make_employee, approve, expected):
+async def test_approve_pending(session, make_employee):
     employee = await make_employee(status=EmployeeStatus.pending)
-    decided = await employees.decide(session, employee.id, approve, NOW)
-    assert decided.status == expected
-    assert (decided.activated_at == NOW) == approve
+    decided = await employees.decide(session, employee.id, True, NOW)
+    assert decided.status == EmployeeStatus.active
+    assert decided.activated_at == NOW
     assert decided.chat is not None
 
 
-@pytest.mark.parametrize(
-    "status", [EmployeeStatus.active, EmployeeStatus.rejected, EmployeeStatus.blocked]
-)
+@pytest.mark.parametrize("status", [EmployeeStatus.active, EmployeeStatus.blocked])
 async def test_decide_not_pending(session, make_employee, status):
     employee = await make_employee(status=status)
     assert await employees.decide(session, employee.id, True, NOW) is None
@@ -80,6 +73,20 @@ async def test_reapproval_keeps_first_activation(session, make_employee):
     later = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
     decided = await employees.decide(session, employee.id, True, later)
     assert decided.activated_at == NOW
+
+
+async def test_reject_removes_request_so_start_sends_a_new_one(session, make_employee):
+    employee = await make_employee(status=EmployeeStatus.pending)
+    chat_id = employee.chat.telegram_chat_id
+    chat_pk = employee.chat_id
+    rejected = await employees.decide(session, employee.id, False, NOW)
+    await session.commit()
+    assert rejected.chat.telegram_chat_id == chat_id
+    assert await employees.get_by_telegram_chat_id(session, chat_id) is None
+    again, send = await employees.register(session, chat_id, "user", "User")
+    assert send is True
+    assert again.status == EmployeeStatus.pending
+    assert again.chat.id == chat_pk
 
 
 async def test_decide_missing(session):

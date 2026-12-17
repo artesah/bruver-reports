@@ -143,6 +143,17 @@ async def test_activation_in_admin_sets_activated_at_once(http, session, make_em
     assert employee.activated_at == first
 
 
+async def test_employee_form_offers_only_active_and_blocked(http, data):
+    page = (await http.get(f"/admin/employee/edit/{data[0].id}")).text
+    options = re.findall(r'<option[^>]*value="([a-z_]+)"', page)
+    assert options == ["active", "blocked"]
+    response = await http.post(
+        f"/admin/employee/edit/{data[0].id}",
+        data={"name": "A", "status": "pending", "instruction": "", "external_data": "{}"},
+    )
+    assert response.status_code == 400
+
+
 async def test_create_pause_validation(http, session, data):
     employee = data[0]
     base = {"employee": employee.id, "reason": "other", "reason_comment": ""}

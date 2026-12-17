@@ -4,6 +4,7 @@ from sqladmin import ModelView, action
 from sqladmin.secret import Secret
 from starlette.requests import Request
 from starlette.responses import RedirectResponse
+from wtforms import SelectField
 
 from daily_reports.clients.db import session_factory
 from daily_reports.domain.models import (
@@ -41,6 +42,12 @@ class EmployeeAdmin(ModelView, model=Employee):
     ]
     column_default_sort = [("created_at", True)]
     form_columns = [Employee.name, Employee.status, Employee.instruction, Employee.external_data]
+    form_overrides = {"status": SelectField}
+    form_args = {
+        "status": {
+            "choices": [(s.value, s.value) for s in (EmployeeStatus.active, EmployeeStatus.blocked)]
+        }
+    }
 
     async def on_model_change(self, data, model, is_created, request):
         if data.get("status") == EmployeeStatus.active and model.activated_at is None:

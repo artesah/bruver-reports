@@ -33,9 +33,6 @@ async def register(
         employee = Employee(chat=chat, name=full_name, status=EmployeeStatus.pending)
         session.add(employee)
         send_request = True
-    elif employee.status == EmployeeStatus.rejected:
-        employee.status = EmployeeStatus.pending
-        send_request = True
     else:
         send_request = False
     await session.flush()
@@ -50,9 +47,12 @@ async def decide(
     )
     if employee is None or employee.status != EmployeeStatus.pending:
         return None
-    employee.status = EmployeeStatus.active if approve else EmployeeStatus.rejected
-    if approve and employee.activated_at is None:
-        employee.activated_at = now
+    if approve:
+        employee.status = EmployeeStatus.active
+        if employee.activated_at is None:
+            employee.activated_at = now
+    else:
+        await session.delete(employee)
     await session.flush()
     return employee
 

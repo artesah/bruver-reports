@@ -92,6 +92,18 @@ async def test_manager_approves(session, make_employee):
     assert employee.status == EmployeeStatus.active
 
 
+async def test_manager_rejects(session, make_employee):
+    employee = await make_employee(status=EmployeeStatus.pending, name="Pat")
+    chat_id = employee.chat.telegram_chat_id
+    bot = FakeBot()
+    callback = make_callback(MANAGER)
+    await decide_access(callback, AccessDecision(employee_id=employee.id, approve=False), bot)
+    assert [(c, text) for c, text, _ in bot.sent] == [(chat_id, t("access_rejected"))]
+    callback.message.edit_text.assert_awaited_once_with(t("manager_access_rejected", name="Pat"))
+    session.expire_all()
+    assert await session.scalar(select(Employee)) is None
+
+
 async def test_manager_decision_twice(make_employee):
     employee = await make_employee(status=EmployeeStatus.active)
     bot = FakeBot()

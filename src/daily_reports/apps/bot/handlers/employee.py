@@ -20,7 +20,6 @@ router = Router()
 
 STATUS_KEYS = {
     EmployeeStatus.pending: "start_pending",
-    EmployeeStatus.rejected: "start_needed",
     EmployeeStatus.blocked: "start_blocked",
 }
 

@@ -81,7 +81,7 @@ def upgrade() -> None:
         sa.Column("name", sa.Text(), nullable=False),
         sa.Column(
             "status",
-            sa.Enum("pending", "active", "rejected", "blocked", name="employee_status"),
+            sa.Enum("pending", "active", "blocked", name="employee_status"),
             server_default="pending",
             nullable=False,
         ),

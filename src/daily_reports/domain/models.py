@@ -20,7 +20,6 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 class EmployeeStatus(StrEnum):
     pending = "pending"
     active = "active"
-    rejected = "rejected"
     blocked = "blocked"
 
 
