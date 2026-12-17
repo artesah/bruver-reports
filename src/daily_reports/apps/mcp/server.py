@@ -10,7 +10,7 @@ mcp = FastMCP(
         "Read-only access to the daily work reports of one department's employees: "
         "who submitted a report on which day, the report text, and the reglament."
     ),
-    auth=DbTokenVerifier(base_url=f"https://{settings.mcp_domain}"),
+    auth=DbTokenVerifier(base_url=f"https://{settings.domain}"),
 )
 read.register(mcp)
 

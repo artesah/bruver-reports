@@ -26,7 +26,7 @@ Fill in `BOT_TOKEN`, `OPENROUTER_API_KEY` and `MANAGER_TELEGRAM_ID`, then:
 docker compose up -d --build
 ```
 
-The admin panel is at https://<ADMIN_DOMAIN>/admin behind a login and password (locally https://admin.localhost/admin), and without a password at http://127.0.0.1:8001/admin. The MCP server is at http://127.0.0.1:8000/mcp and, through Caddy, at https://<MCP_DOMAIN>/mcp (locally https://mcp.localhost/mcp).
+Caddy serves both apps on one domain: the admin panel at https://<DOMAIN>/admin behind a login and password, the MCP server at https://<DOMAIN>/mcp. Locally `DOMAIN` is `localhost`. Without Caddy the admin panel is at http://127.0.0.1:8001/admin (no password) and the MCP server at http://127.0.0.1:8000/mcp.
 
 Caddy checks `ADMIN_USER` and `ADMIN_PASSWORD` with basic auth and hashes the password itself on start.
 
@@ -51,8 +51,8 @@ All settings are in `.env`. Defaults are in `.env.example`.
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | S3 credentials |
 | `TIMEZONE` | Time zone for deadlines |
 | `WEEKEND_DAYS` | Days without reports, 0 is Monday |
-| `MCP_DOMAIN` | Domain of the MCP server behind Caddy, `mcp.localhost` for local runs |
-| `ADMIN_DOMAIN`, `ADMIN_USER`, `ADMIN_PASSWORD` | Domain, login and password for the admin panel behind Caddy |
+| `DOMAIN` | Domain served by Caddy, `localhost` for local runs |
+| `ADMIN_USER`, `ADMIN_PASSWORD` | Login and password for the admin panel behind Caddy |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Database credentials |
 
 Compose builds `DATABASE_URL` from the `POSTGRES_*` variables. Outside compose, set `DATABASE_URL` yourself.
@@ -86,4 +86,4 @@ The `backup` service writes `backups/reports-YYYY-MM-DD.sql` next to `docker-com
 
 ## Connect Claude
 
-In Claude, add a custom connector with the URL `https://<MCP_DOMAIN>/mcp` and put `Authorization: Bearer <token>` in Request headers. Issue the token in the admin panel. It is shown once.
+In Claude, add a custom connector with the URL `https://<DOMAIN>/mcp` and put `Authorization: Bearer <token>` in Request headers. Issue the token in the admin panel. It is shown once.
