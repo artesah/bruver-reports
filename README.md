@@ -76,14 +76,9 @@ uv run black .
 
 ## Deploy
 
-Push a tag:
+Changes reach the server through pull requests into `main`. A pull request runs the tests. A merge into `main` runs the tests again, then GitHub Actions connects to the server over SSH and runs `git pull --ff-only origin main`, `docker compose build`, `docker compose run --rm migrate`, `docker compose up -d` and `docker image prune -f` in `/root/bruver-reports`.
 
-```
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-GitHub Actions runs the tests, then connects to the server over SSH and runs `git checkout <tag>`, `docker compose build`, `docker compose run --rm migrate` and `docker compose up -d` in `~/daily-reports`. Secrets: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`. The `.env` file lives only on the server. To roll back, deploy the previous tag.
+Secrets: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`. The `.env` file lives only on the server. To roll back, revert the pull request on GitHub and merge the revert.
 
 ## Backups
 
