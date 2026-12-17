@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     timezone: str = "Europe/Kyiv"
     weekend_days: list[int] = [5, 6]
 
-    mcp_domain: str = "localhost"
+    mcp_domain: str = "mcp.localhost"
 
     @property
     def tz(self) -> ZoneInfo:

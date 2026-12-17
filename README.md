@@ -26,7 +26,7 @@ Fill in `BOT_TOKEN`, `OPENROUTER_API_KEY` and `MANAGER_TELEGRAM_ID`, then:
 docker compose up -d --build
 ```
 
-The admin panel is at https://<ADMIN_DOMAIN>/admin behind a login and password (locally https://admin.localhost/admin), and without a password at http://127.0.0.1:8001/admin. The MCP server is at http://127.0.0.1:8000/mcp and, through Caddy, at https://localhost/mcp.
+The admin panel is at https://<ADMIN_DOMAIN>/admin behind a login and password (locally https://admin.localhost/admin), and without a password at http://127.0.0.1:8001/admin. The MCP server is at http://127.0.0.1:8000/mcp and, through Caddy, at https://<MCP_DOMAIN>/mcp (locally https://mcp.localhost/mcp).
 
 Caddy checks `ADMIN_USER` and `ADMIN_PASSWORD` with basic auth and hashes the password itself on start.
 
@@ -51,7 +51,7 @@ All settings are in `.env`. Defaults are in `.env.example`.
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | S3 credentials |
 | `TIMEZONE` | Time zone for deadlines |
 | `WEEKEND_DAYS` | Days without reports, 0 is Monday |
-| `MCP_DOMAIN` | Domain served by Caddy, `localhost` for local runs |
+| `MCP_DOMAIN` | Domain of the MCP server behind Caddy, `mcp.localhost` for local runs |
 | `ADMIN_DOMAIN`, `ADMIN_USER`, `ADMIN_PASSWORD` | Domain, login and password for the admin panel behind Caddy |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Database credentials |
 
