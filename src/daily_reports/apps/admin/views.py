@@ -85,10 +85,10 @@ class PauseAdmin(ModelView, model=Pause):
 
 
 class ReglamentAdmin(ModelView, model=Reglament):
-    can_edit = False
     can_delete = False
     column_list = [
         Reglament.version,
+        Reglament.is_active,
         Reglament.title,
         Reglament.window_start,
         Reglament.window_end,
@@ -113,8 +113,22 @@ class ReglamentAdmin(ModelView, model=Reglament):
     async def on_model_change(
         self, data: dict, model: Reglament, is_created: bool, request: Request
     ):
-        async with session_factory() as session:
-            model.version = await reglaments.next_version(session)
+        if is_created:
+            async with session_factory() as session:
+                model.version = await reglaments.next_version(session)
+
+    @action(
+        name="activate",
+        label="Activate",
+        confirmation_message="Make this reglament the active one?",
+    )
+    async def activate(self, request: Request):
+        pks = [pk for pk in request.query_params.get("pks", "").split(",") if pk]
+        if len(pks) == 1:
+            async with session_factory() as session:
+                await reglaments.activate(session, int(pks[0]))
+                await session.commit()
+        return RedirectResponse(request.url_for("admin:list", identity=self.identity), 302)
 
 
 def paragraph(model, attribute):

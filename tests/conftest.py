@@ -77,7 +77,7 @@ def make_employee(session):
 
 @pytest.fixture
 def make_reglament(session):
-    from sqlalchemy import func, select
+    from sqlalchemy import func, select, update
 
     from daily_reports.domain.models import Reglament
 
@@ -86,8 +86,11 @@ def make_reglament(session):
         window_end: time = time(22, 0),
         reminder_at: time = time(21, 0),
         prompt: str = "List done tasks and plans for tomorrow.",
+        active: bool = True,
     ) -> Reglament:
         version = (await session.scalar(select(func.coalesce(func.max(Reglament.version), 0)))) + 1
+        if active:
+            await session.execute(update(Reglament).values(is_active=False))
         reglament = Reglament(
             version=version,
             title="Daily report",
@@ -96,6 +99,7 @@ def make_reglament(session):
             window_start=window_start,
             window_end=window_end,
             reminder_at=reminder_at,
+            is_active=active,
         )
         session.add(reglament)
         await session.commit()

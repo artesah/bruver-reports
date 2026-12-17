@@ -129,7 +129,7 @@ def register(mcp: FastMCP) -> None:
         description=(
             "Read-only. The current reglament of daily work reports: the rules employees "
             "follow when reporting, with the reporting window and reminder time. "
-            "Returns null if no reglament exists."
+            "Returns null if no reglament is active."
         ),
     )
     async def get_reglament() -> dict | None:

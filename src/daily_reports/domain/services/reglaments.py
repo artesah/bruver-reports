@@ -1,13 +1,23 @@
 from datetime import time
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from daily_reports.domain.models import Reglament
 
 
 async def get_current(session: AsyncSession) -> Reglament | None:
-    return await session.scalar(select(Reglament).order_by(Reglament.version.desc()).limit(1))
+    return await session.scalar(select(Reglament).where(Reglament.is_active))
+
+
+async def activate(session: AsyncSession, reglament_id: int) -> Reglament | None:
+    reglament = await session.get(Reglament, reglament_id)
+    if reglament is None:
+        return None
+    await session.execute(update(Reglament).where(Reglament.is_active).values(is_active=False))
+    reglament.is_active = True
+    await session.flush()
+    return reglament
 
 
 async def create(

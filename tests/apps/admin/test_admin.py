@@ -86,8 +86,35 @@ async def test_create_reglament_sets_next_version(http, session, data):
         },
     )
     assert response.status_code == 302
-    assert (await reglament_service.get_current(session)).version == 2
-    assert (await session.scalar(select(Reglament).where(Reglament.version == 2))).title == "New"
+    created = await session.scalar(select(Reglament).where(Reglament.version == 2))
+    assert created.title == "New"
+    assert created.is_active is False
+    assert (await reglament_service.get_current(session)).version == 1
+
+
+async def test_edit_reglament_keeps_version_and_activate_switches(http, session, data):
+    old = await session.scalar(select(Reglament).where(Reglament.version == 1))
+    new = await reglament_service.create(session, "Draft", "d", "p")
+    await session.commit()
+    response = await http.post(
+        f"/admin/reglament/edit/{new.id}",
+        data={
+            "title": "Final",
+            "description": "d",
+            "prompt": "new prompt",
+            "window_start": "09:00",
+            "window_end": "23:00",
+            "reminder_at": "22:00",
+        },
+    )
+    assert response.status_code == 302
+    await session.refresh(new)
+    assert (new.title, new.prompt, new.version, new.is_active) == ("Final", "new prompt", 2, False)
+    response = await http.get(f"/admin/reglament/action/activate?pks={new.id}")
+    assert response.status_code == 302
+    await session.refresh(new)
+    await session.refresh(old)
+    assert (new.is_active, old.is_active) == (True, False)
 
 
 async def test_create_reglament_form_defaults(http):

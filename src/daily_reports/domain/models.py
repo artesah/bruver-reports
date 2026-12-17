@@ -8,10 +8,12 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Index,
     Text,
     Time,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -116,6 +118,14 @@ class Pause(Base):
 
 class Reglament(Base):
     __tablename__ = "reglaments"
+    __table_args__ = (
+        Index(
+            "uq_reglaments_one_active",
+            "is_active",
+            unique=True,
+            postgresql_where=text("is_active"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     version: Mapped[int] = mapped_column(unique=True)
@@ -125,6 +135,7 @@ class Reglament(Base):
     window_start: Mapped[time] = mapped_column(default=time(16, 0))
     window_end: Mapped[time] = mapped_column(default=time(22, 0))
     reminder_at: Mapped[time] = mapped_column(default=time(21, 0))
+    is_active: Mapped[bool] = mapped_column(default=False, server_default="false")
     created_at: Mapped[datetime] = created_at_column()
 
     def __str__(self) -> str:
